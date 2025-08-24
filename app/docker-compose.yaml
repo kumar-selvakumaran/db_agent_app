@@ -1,0 +1,57 @@
+services:
+
+  backend:
+    build: ./backend
+    container_name: app_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+    networks:
+      - db_agent
+  
+  frontend:
+    build: ./frontend
+    container_name: app_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    healthcheck:
+      test: ["CMD", "curl", "fsS", "http://localhost:8501"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+    networks:
+      - db_agent
+  
+  watchdog:
+    image: curlimages/curl:8.15.0
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    command: >
+      sh -c "
+      while curl -fsS http://backend:8000/health; do
+        sleep 5;
+      done;
+      echo 'Backend is unhealthy, (inaccessible via http://backend:8000/health)...';
+      exit 1"
+    networks:
+      - db_agent
+
+networks:
+  db_agent:
+    driver: bridge
+    
+
